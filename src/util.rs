@@ -157,6 +157,7 @@ fn flag(field: OrderField) -> &'static str {
         OrderField::Protection => "--market-protection 0",
         OrderField::Legs => "--iceberg-legs",
         OrderField::Disclosed => "--disclosed-quantity",
+        OrderField::Product => "--product",
     }
 }
 

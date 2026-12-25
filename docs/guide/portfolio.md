@@ -179,6 +179,8 @@ position_type     day
 hint: add --confirm to convert the position
 ```
 
+Both products must be ones the exchange offers: `CNC`, `MIS` or `MTF` on NSE and BSE, and `NRML` or `MIS` elsewhere.
+
 See [Orders — Dry run by default](orders.md#dry-run-by-default) for details on write previews.
 
 ## Auction holdings

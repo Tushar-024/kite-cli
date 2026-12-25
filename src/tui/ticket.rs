@@ -1611,6 +1611,7 @@ fn ticket_issue(issue: &OrderIssue) -> TicketIssue {
         OrderField::Protection => (TicketField::OrderType, "no market protection"),
         OrderField::Legs => (TicketField::Legs, "iceberg legs"),
         OrderField::Disclosed => (TicketField::Quantity, "disclosed quantity"),
+        OrderField::Product => (TicketField::Product, "product"),
     };
     FormIssue::at(field, issue.message(name))
 }

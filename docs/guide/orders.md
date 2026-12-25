@@ -116,6 +116,8 @@ Required flags: `--exchange`, `--tradingsymbol`, `--transaction-type`, `--order-
 | `--product` | `CNC`, `NRML`, `MIS`, `MTF`, `CO`, `BO` |
 | `--validity` | `DAY`, `IOC`, `TTL` |
 
+`CNC` and `MTF` are for NSE and BSE. `NRML` is for the other exchanges. `MIS` works on all of them.
+
 **Optional flags:** `--price`, `--trigger-price`, `--disclosed-quantity`, `--validity-ttl`, `--iceberg-legs`, `--iceberg-quantity`, `--auction-number`, `--autoslice`, and `--tag`. `MARKET` and `SL-M` orders also need `--market-protection`. Run `kite orders place --help` for descriptions of each flag.
 
 **Parameter validation rules:**

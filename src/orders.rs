@@ -1,7 +1,7 @@
 //! What Kite accepts in an order. The CLI and the TUI both build `OrderParams`
 //! and check them here, so each rule is written once.
 
-use kiteconnect::{Exchange, OrderParams, OrderType, TransactionType, Variety};
+use kiteconnect::{Exchange, OrderParams, OrderType, Product, TransactionType, Variety};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OrderField {
@@ -11,6 +11,7 @@ pub enum OrderField {
     Protection,
     Legs,
     Disclosed,
+    Product,
 }
 
 /// A rule an order breaks. Each interface names the field in its own words.
@@ -113,6 +114,24 @@ fn omitted_protection() -> OrderIssue {
 /// Kite offers no disclosed quantity on equity derivatives, and the market can
 /// be shown at most the whole order. A change that leaves the quantity out is
 /// not checked against it, as the open order's quantity is unknown.
+/// CNC and MTF hold shares, and NRML carries derivatives, so each exchange
+/// takes only one or the other.
+///
+/// # Errors
+/// Returns an error if Kite does not offer the product on the exchange.
+pub fn check_product(exchange: Exchange, product: Product) -> Result<(), OrderIssue> {
+    let equity = matches!(exchange, Exchange::Nse | Exchange::Bse);
+    let choices = match product {
+        Product::Cnc | Product::Mtf if !equity => "NRML or MIS",
+        Product::Nrml if equity => "CNC, MIS or MTF",
+        _ => return Ok(()),
+    };
+    Err(OrderIssue::new(
+        OrderField::Product,
+        format!("{{field}} cannot be {product} on {exchange}; use {choices}"),
+    ))
+}
+
 fn check_disclosed(exchange: Option<Exchange>, params: &OrderParams) -> Result<(), OrderIssue> {
     let Some(disclosed) = params.disclosed_quantity.filter(|quantity| *quantity > 0) else {
         return Ok(());
@@ -130,6 +149,9 @@ fn check_disclosed(exchange: Option<Exchange>, params: &OrderParams) -> Result<(
 /// # Errors
 /// Returns the first rule a new order breaks.
 pub fn check_place(variety: Variety, params: &OrderParams) -> Result<(), OrderIssue> {
+    if let Some((exchange, product)) = params.exchange.zip(params.product) {
+        check_product(exchange, product)?;
+    }
     check_disclosed(params.exchange, params)?;
     let Some(order_type) = params.order_type else {
         return Ok(());

@@ -1173,6 +1173,51 @@ const WRITE_CASES: &[(&[&str], &str, &str, &str)] = &[
 ];
 
 #[test]
+fn a_conversion_to_a_product_the_exchange_lacks_is_never_sent() {
+    let setup = Setup::new();
+    let write = setup.server.mock(|when, then| {
+        when.method(PUT).path("/portfolio/positions");
+        then.status(200).body(fixture("convert_position.json"));
+    });
+    for (exchange, old, new, error) in [
+        (
+            "NFO",
+            "MIS",
+            "CNC",
+            "error: --new-product cannot be CNC on NFO; use NRML or MIS\n",
+        ),
+        (
+            "NSE",
+            "NRML",
+            "MIS",
+            "error: --old-product cannot be NRML on NSE; use CNC, MIS or MTF\n",
+        ),
+        (
+            "NSE",
+            "MIS",
+            "MIS",
+            "error: --old-product and --new-product are both MIS\n",
+        ),
+    ] {
+        for confirm in [&[][..], &["--confirm"]] {
+            let command = format!(
+                "portfolio convert --exchange {exchange} --tradingsymbol X --transaction-type BUY \
+                 --position-type day --quantity 1 --old-product {old} --new-product {new}"
+            );
+            let args = command
+                .split_whitespace()
+                .chain(confirm.iter().copied())
+                .collect::<Vec<_>>();
+            let result = setup.run(Path::new(env!("CARGO_BIN_EXE_kite")), &args, false);
+            assert_eq!(result.status.code(), Some(1));
+            assert_eq!(result.stdout, b"");
+            assert_eq!(String::from_utf8(result.stderr).unwrap(), error);
+        }
+    }
+    write.assert_calls(0);
+}
+
+#[test]
 fn remaining_write_fixtures_and_raw_requests_keep_json_bytes() {
     for &(args, method, endpoint, file) in WRITE_CASES {
         let setup = Setup::new();
@@ -2827,7 +2872,7 @@ fn closing_auction_market_orders_omit_protection_and_other_market_orders_require
             "--quantity",
             "1",
             "--product",
-            "CNC",
+            "MIS",
             "--market-protection",
             "0",
         ];
@@ -2899,6 +2944,14 @@ fn order_dry_runs_refuse_flags_that_contradict_each_other() {
             "error: --disclosed-quantity is not supported on NFO or BFO\n",
         ),
         (
+            vec!["--exchange", "NFO", "--tradingsymbol", "NIFTY26NOVFUT"],
+            "error: --product cannot be CNC on NFO; use NRML or MIS\n",
+        ),
+        (
+            vec!["--product", "NRML"],
+            "error: --product cannot be NRML on NSE; use CNC, MIS or MTF\n",
+        ),
+        (
             vec!["--disclosed-quantity", "2"],
             "error: --disclosed-quantity cannot be more than the order quantity\n",
         ),
@@ -2959,6 +3012,7 @@ fn an_iceberg_order_without_a_leg_quantity_splits_like_kite_web() {
             ("--exchange", exchange),
             ("--tradingsymbol", symbol),
             ("--quantity", quantity),
+            ("--product", "MIS"),
         ] {
             let index = args.iter().position(|arg| *arg == flag).unwrap();
             args[index + 1] = value;

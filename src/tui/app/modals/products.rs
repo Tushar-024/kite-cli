@@ -95,6 +95,31 @@ mod tests {
     }
 
     #[test]
+    fn the_shared_order_check_accepts_exactly_the_offered_products() {
+        use crate::orders::check_product;
+        use kiteconnect::{Exchange, Product};
+        for exchange in [
+            Exchange::Nse,
+            Exchange::Bse,
+            Exchange::Nfo,
+            Exchange::Bfo,
+            Exchange::Cds,
+            Exchange::Bcd,
+            Exchange::Mcx,
+            Exchange::Nco,
+        ] {
+            let offered = super::allowed_products(&exchange.to_string());
+            for product in [Product::Cnc, Product::Mis, Product::Nrml, Product::Mtf] {
+                assert_eq!(
+                    check_product(exchange, product).is_ok(),
+                    offered.contains(&product.to_string().as_str()),
+                    "{product} on {exchange}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn allowed_gtt_products_follow_the_exchange() {
         use super::allowed_gtt_products;
         for exchange in ["NSE", "BSE"] {

@@ -4,6 +4,7 @@ use crate::app::render::{self, Cell, Col, Doc, Table};
 use crate::app::runtime::Runtime;
 use crate::cli::PortfolioCommands;
 use crate::instruments;
+use crate::orders::check_product;
 use crate::positions::PositionGrouping;
 use crate::util::wire_value;
 use anyhow::Result;
@@ -32,11 +33,25 @@ pub async fn handle(rt: &Runtime, command: PortfolioCommands) -> Result<Output> 
             Ok(Output::view(value, auctions))
         }
         PortfolioCommands::Convert(args) => {
+            let exchange = wire_value(&args.exchange)?;
+            let old_product = wire_value(&args.old_product)?;
+            let new_product = wire_value(&args.new_product)?;
+            for (flag, product) in [
+                ("--old-product", old_product),
+                ("--new-product", new_product),
+            ] {
+                check_product(exchange, product)
+                    .map_err(|issue| anyhow::Error::msg(issue.message(flag)))?;
+            }
+            anyhow::ensure!(
+                old_product != new_product,
+                "--old-product and --new-product are both {old_product}"
+            );
             let params = kiteconnect::ConvertPositionParams::new(
-                wire_value(&args.exchange)?,
+                exchange,
                 args.tradingsymbol,
-                wire_value(&args.old_product)?,
-                wire_value(&args.new_product)?,
+                old_product,
+                new_product,
                 wire_value(&args.position_type)?,
                 wire_value(&args.transaction_type)?,
                 args.quantity,
